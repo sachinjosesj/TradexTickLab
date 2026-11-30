@@ -23,7 +23,7 @@ import requests
 import tradex_client as tc
 
 IST = timezone(timedelta(hours=5, minutes=30))
-OUT_ROOT = Path(os.getenv("TRADEX_TICK_DIR", Path.home() / "tradex_ticks"))
+OUT_ROOT = Path(os.getenv("TRADEX_TICK_DIR", Path(__file__).parent / "tradex_ticks"))
 MARKET_OPEN, MARKET_CLOSE = (9, 0), (23, 30)     # MCX crude; opens 9:00 AM IST
 CSV_COLS = ["ts", "iso_ist", "seq", "changed", "rtt_ms", "ltp", "bid", "ask", "spread", "mid",
             "chg", "chg_pct", "open", "high", "low", "close", "volume", "oi",

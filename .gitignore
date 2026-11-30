@@ -11,6 +11,3 @@ __pycache__/
 .tradex_session.json
 *.log
 .tradex_client.log
-
-# Recording Data (if storing locally)
-tradex_ticks/
