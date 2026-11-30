@@ -323,11 +323,11 @@ class Recorder:
                 self.event(f"WS error ({type(e).__name__}: {e}); reconnecting in 5s...")
                 await asyncio.sleep(5)
 
-    # ---- hourly git auto-sync (active in GitHub Actions or with --git-sync)
+    # ---- 2-minute git auto-sync (active in GitHub Actions or with --git-sync)
     def _git_sync_loop(self):
         import subprocess
         while not self.stop.is_set():
-            time.sleep(3600)
+            time.sleep(120)
             if not self.stop.is_set() and in_session(datetime.now(IST)):
                 try:
                     if self.f_csv: self.f_csv.flush()
@@ -339,11 +339,11 @@ class Recorder:
                     subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], check=False)
                     r = subprocess.run(["git", "push"], capture_output=True, text=True, check=False)
                     if r.returncode == 0:
-                        self.event("Hourly git auto-sync: pushed updated CSV to GitHub!")
+                        self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
                     else:
-                        self.event(f"Hourly git sync: {r.stderr.strip()[:100]}")
+                        self.event(f"2-minute git sync: {r.stderr.strip()[:100]}")
                 except Exception as e:
-                    self.event(f"Hourly git sync error: {e}")
+                    self.event(f"2-minute git sync error: {e}")
 
     def main(self):
         if not tc.token_valid(self.cli.token) and not self.relogin():
