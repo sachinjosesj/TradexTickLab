@@ -268,11 +268,12 @@ class Recorder:
                     subprocess.run(["git", "config", "--global", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
                     subprocess.run(["git", "add", "tradex_ticks/"], check=False)
                     subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], check=False)
-                    r = subprocess.run(["git", "push"], capture_output=True, text=True, check=False)
+                    subprocess.run(["git", "pull", "--rebase", "origin", "main"], check=False)
+                    r = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, check=False)
                     if r.returncode == 0:
                         self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
                     else:
-                        self.event(f"2-minute git sync: {r.stderr.strip()[:100]}")
+                        self.event(f"2-minute git sync notice: {r.stderr.strip()[:100]}")
                 except Exception as e:
                     self.event(f"2-minute git sync error: {e}")
 
@@ -296,8 +297,5 @@ if __name__ == "__main__":
     ap.add_argument("--interval", type=float, default=1.0, help="seconds between polls (min 0.25)")
     ap.add_argument("--all-day", action="store_true", help="ignore MCX session hours")
     ap.add_argument("--git-sync", action="store_true", help="enable 2-minute git auto-commit & push")
-    a = ap.parse_args(); a.interval = max(0.25, a.interval)
-    Recorder(a).main()
-    ap.add_argument("--git-sync", action="store_true", help="enable hourly git auto-commit & push")
     a = ap.parse_args(); a.interval = max(0.25, a.interval)
     Recorder(a).main()
