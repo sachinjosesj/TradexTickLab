@@ -30,7 +30,7 @@ jobs:
           TRADEX_PASSWORD: ${{ secrets.TRADEX_PASSWORD }}
           CRUDE_TOKEN: ${{ secrets.CRUDE_TOKEN || '576264' }}
         run: |
-          python -u tick_recorder.py --interval 1.0
+          python -u tick_recorder.py --interval 1.0 --no-ws
 
       - name: Commit & Push Recorded Ticks
         run: |
