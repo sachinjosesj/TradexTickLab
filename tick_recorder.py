@@ -121,7 +121,7 @@ class Recorder:
     def event(self, msg):
         now = datetime.now(IST)
         line = f"{now:%H:%M:%S} {msg}"
-        print(line)
+        print(line, flush=True)
         self.events.appendleft(line)
         if self.f_ev: self.f_ev.write(line + "\n")
 
@@ -221,7 +221,7 @@ class Recorder:
         self.csvw.writerow([row.get(c, "") for c in CSV_COLS])
         self.latest_row = row; self.recent.append(row); self.flags.append(changed)
         if self.seq == 1 or self.seq % 60 == 0:
-            print(f"{now:%H:%M:%S} #{self.seq} ltp={ltp} bid={bid} ask={ask} rtt={rtt}ms keys={sorted(d)[:12]}")
+            print(f"{now:%H:%M:%S} #{self.seq} ltp={ltp} bid={bid} ask={ask} rtt={rtt}ms keys={sorted(d)[:12]}", flush=True)
 
     # ---- polling loop with drift-free timing
     def run_poll(self):
