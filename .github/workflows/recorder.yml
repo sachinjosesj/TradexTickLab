@@ -1,0 +1,40 @@
+name: Tradex Market Tick Recorder
+
+on:
+  schedule:
+    # 03:30 UTC = 09:00 AM IST (Monday to Friday)
+    - cron: '30 3 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests websockets
+
+      - name: Run Tick Recorder
+        env:
+          TRADEX_LOGIN_ID: ${{ secrets.TRADEX_LOGIN_ID }}
+          TRADEX_PASSWORD: ${{ secrets.TRADEX_PASSWORD }}
+          CRUDE_TOKEN: ${{ secrets.CRUDE_TOKEN }}
+        run: |
+          python tick_recorder.py --interval 1.0
+
+      - name: Commit & Push Recorded Ticks
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add tradex_ticks/ || true
+          git commit -m "auto: save recorded ticks [$(date +'%Y-%m-%d')]" || exit 0
+          git push

@@ -1,0 +1,16 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE files
+.idea/
+.vscode/
+
+# Tradex Session & Logs
+.tradex_session.json
+*.log
+.tradex_client.log
+
+# Recording Data (if storing locally)
+tradex_ticks/
