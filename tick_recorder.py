@@ -264,11 +264,19 @@ class Recorder:
                     if self.f_csv: self.f_csv.flush()
                     if self.f_raw: self.f_raw.flush()
                     if self.f_ev: self.f_ev.flush()
+                    # Clean any stuck rebase state
+                    subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
                     subprocess.run(["git", "config", "--global", "user.name", "github-actions[bot]"], check=False)
                     subprocess.run(["git", "config", "--global", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
                     subprocess.run(["git", "add", "tradex_ticks/"], check=False)
                     subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], check=False)
-                    subprocess.run(["git", "pull", "--rebase", "origin", "main"], check=False)
+
+                    subprocess.run(["git", "fetch", "origin", "main"], capture_output=True, check=False)
+                    pr = subprocess.run(["git", "rebase", "-X", "ours", "origin/main"], capture_output=True, text=True, check=False)
+                    if pr.returncode != 0:
+                        subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
+                        subprocess.run(["git", "pull", "-s", "recursive", "-X", "ours", "origin", "main", "--no-edit"], capture_output=True, check=False)
+
                     r = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, check=False)
                     if r.returncode == 0:
                         self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
