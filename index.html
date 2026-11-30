@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tradex Tick Lab - Market Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            darkbg: '#090d16',
+            cardbg: '#111827',
+            bordercolor: '#1f2937'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-darkbg text-gray-200 font-sans min-h-screen p-4">
+  <!-- Header -->
+  <header class="flex flex-wrap justify-between items-center bg-cardbg border border-bordercolor p-4 rounded-xl mb-4 gap-3">
+    <div>
+      <h1 class="text-xl font-bold text-white flex items-center gap-2">
+        <span>📈 Tradex Tick Lab</span>
+        <span id="sym" class="text-amber-400 text-sm font-mono">(CRUDEOIL26DECFUT)</span>
+      </h1>
+      <p class="text-xs text-gray-400">Interactive GitHub Pages Market Tick Dashboard</p>
+    </div>
+    <div class="flex items-center gap-3 text-xs">
+      <label class="text-gray-400">Select Date:
+        <select id="dateSelect" onchange="loadDate(this.value)" class="bg-darkbg border border-bordercolor text-amber-400 font-bold rounded px-2 py-1 ml-1 cursor-pointer">
+          <option value="2026-11-27">2026-11-27 (Latest)</option>
+          <option value="2026-11-26">2026-11-26</option>
+          <option value="2026-11-25">2026-11-25</option>
+          <option value="2026-11-24">2026-11-24</option>
+          <option value="2026-11-23">2026-11-23</option>
+          <option value="2026-11-20">2026-11-20</option>
+          <option value="2026-11-19">2026-11-19</option>
+        </select>
+      </label>
+      <a id="downloadBtn" href="#" download class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition">
+        ⬇ Download CSV
+      </a>
+    </div>
+  </header>
+
+  <!-- Quote Cards -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+    <div class="bg-cardbg border border-bordercolor rounded-xl p-3 text-center">
+      <span class="text-[10px] text-gray-400 block uppercase font-semibold">LTP</span>
+      <span id="ltp" class="text-2xl md:text-3xl font-black text-white">-</span>
+    </div>
+    <div class="bg-cardbg border border-emerald-500/30 rounded-xl p-3 text-center">
+      <span class="text-[10px] text-emerald-400 block uppercase font-semibold">BID</span>
+      <span id="bid" class="text-2xl md:text-3xl font-black text-emerald-400">-</span>
+    </div>
+    <div class="bg-cardbg border border-red-500/30 rounded-xl p-3 text-center">
+      <span class="text-[10px] text-red-400 block uppercase font-semibold">ASK</span>
+      <span id="ask" class="text-2xl md:text-3xl font-black text-red-400">-</span>
+    </div>
+    <div class="bg-cardbg border border-amber-500/30 rounded-xl p-3 text-center">
+      <span class="text-[10px] text-amber-400 block uppercase font-semibold">SPREAD</span>
+      <span id="spread" class="text-2xl md:text-3xl font-black text-amber-400">-</span>
+    </div>
+  </div>
+
+  <!-- Summary Stats Row -->
+  <div class="bg-cardbg border border-bordercolor rounded-xl p-3 mb-4">
+    <div class="grid grid-cols-3 md:grid-cols-9 gap-2 text-center text-xs">
+      <div><span class="text-[10px] text-gray-400 block">Open</span><b id="f-open" class="text-gray-200">-</b></div>
+      <div><span class="text-[10px] text-gray-400 block">High</span><b id="f-high" class="text-emerald-400">-</b></div>
+      <div><span class="text-[10px] text-gray-400 block">Low</span><b id="f-low" class="text-red-400">-</b></div>
+      <div><span class="text-[10px] text-gray-400 block">Prev Close</span><b id="f-close" class="text-gray-200">-</b></div>
+      <div><span class="text-[10px] text-gray-400 block">Change</span><b id="f-chg" class="text-gray-200">-</b></div>
+      <div><span class="text-[10px] text-gray-400 block">Volume</span><b id="f-volume" class="text-gray-200">-</b></div>
+      <div><span class="text-[10px] text-emerald-400 block">Bid Qty</span><b id="f-bid_qty" class="text-emerald-400">-</b></div>
+      <div><span class="text-[10px] text-red-400 block">Ask Qty</span><b id="f-ask_qty" class="text-red-400">-</b></div>
+      <div><span class="text-[10px] text-gray-400 block">LTT (Lag)</span><b id="f-ltt" class="text-gray-200">-</b></div>
+    </div>
+  </div>
+
+  <!-- Chart & Metrics -->
+  <div class="grid lg:grid-cols-4 gap-4 mb-4">
+    <div class="lg:col-span-3 bg-cardbg border border-bordercolor rounded-xl p-4">
+      <div class="flex justify-between items-center text-xs text-gray-400 mb-2">
+        <span class="font-bold text-white">Price Chart (LTP / Bid / Ask)</span>
+        <span id="chartRange" class="text-amber-400 font-mono">Range: -</span>
+      </div>
+      <canvas id="cv" class="w-full h-56 rounded bg-darkbg border border-bordercolor/50"></canvas>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-1 gap-3 content-start">
+      <div class="bg-cardbg border border-bordercolor rounded-xl p-3 text-center">
+        <span class="text-[10px] text-gray-400 block">Ticks Recorded</span>
+        <span id="statCount" class="text-xl font-bold text-white">0</span>
+      </div>
+      <div class="bg-cardbg border border-bordercolor rounded-xl p-3 text-center">
+        <span class="text-[10px] text-gray-400 block">Average Latency</span>
+        <span id="statRtt" class="text-xl font-bold text-emerald-400">-</span>
+      </div>
+      <div class="bg-cardbg border border-bordercolor rounded-xl p-3 text-center">
+        <span class="text-[10px] text-gray-400 block">Quote Changes</span>
+        <span id="statChanges" class="text-xl font-bold text-amber-400">-</span>
+      </div>
+      <div class="bg-cardbg border border-bordercolor rounded-xl p-3 text-center">
+        <span class="text-[10px] text-gray-400 block">Trading Hours</span>
+        <span id="statHours" class="text-xs font-mono text-gray-300">09:00 - 23:30 IST</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticks Table -->
+  <div class="bg-cardbg border border-bordercolor rounded-xl p-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-sm font-bold text-white">Market Ticks Stream</h2>
+      <span id="tableCount" class="text-xs text-gray-400 font-mono">Showing recent ticks</span>
+    </div>
+    <div class="overflow-x-auto max-h-96 overflow-y-auto">
+      <table class="w-full text-left text-xs font-mono">
+        <thead class="text-gray-400 uppercase text-[10px] sticky top-0 bg-cardbg border-b border-bordercolor">
+          <tr>
+            <th class="p-2">Time (IST)</th>
+            <th class="p-2">#</th>
+            <th class="p-2">LTP</th>
+            <th class="p-2">Bid</th>
+            <th class="p-2">Ask</th>
+            <th class="p-2">Spr</th>
+            <th class="p-2">Vol</th>
+            <th class="p-2">Bid Qty</th>
+            <th class="p-2">Ask Qty</th>
+            <th class="p-2">LTT</th>
+            <th class="p-2">Latency</th>
+            <th class="p-2">Chg</th>
+          </tr>
+        </thead>
+        <tbody id="ticksTable" class="divide-y divide-bordercolor">
+          <tr><td colspan="12" class="p-4 text-center text-gray-500">Loading data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const fmt = v => (v === '' || v == null) ? '-' : Number(v).toFixed(2);
+    function td(txt, cls) {
+      const e = document.createElement('td');
+      e.className = 'p-2 ' + (cls || '');
+      e.textContent = txt;
+      return e;
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split('\n');
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].strip && !lines[i].trim()) continue;
+        // simple CSV splitter considering quotes
+        const vals = [];
+        let inQ = false, cur = '';
+        for (let c of lines[i]) {
+          if (c === '"') inQ = !inQ;
+          else if (c === ',' && !inQ) { vals.push(cur.trim()); cur = ''; }
+          else cur += c;
+        }
+        vals.push(cur.trim());
+        const row = {};
+        headers.forEach((h, idx) => row[h] = vals[idx] !== undefined ? vals[idx].replace(/^"|"$/g, '') : '');
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function drawChart(rows) {
+      const cv = $('cv'), w = cv.clientWidth, h = 220, dpr = window.devicePixelRatio || 1;
+      cv.width = w * dpr; cv.height = h * dpr;
+      const x = cv.getContext('2d');
+      x.scale(dpr, dpr);
+      x.clearRect(0, 0, w, h);
+      if (!rows || rows.length < 2) return;
+
+      const sampled = rows.length > 500 ? rows.filter((_, i) => i % Math.ceil(rows.length / 500) === 0) : rows;
+      const prices = sampled.flatMap(r => [parseFloat(r.bid), parseFloat(r.ask), parseFloat(r.ltp)]).filter(v => !isNaN(v) && v > 0);
+      if (!prices.length) return;
+
+      let minP = Math.min(...prices), maxP = Math.max(...prices);
+      if (maxP - minP < 1) { minP -= 1; maxP += 1; }
+      $('chartRange').textContent = `Min: ${minP.toFixed(2)} | Max: ${maxP.toFixed(2)}`;
+
+      const X = i => 10 + i * (w - 20) / (sampled.length - 1);
+      const Y = v => h - 15 - (v - minP) * (h - 30) / (maxP - minP);
+
+      // Lines: Bid (emerald), Ask (red), LTP (white)
+      [['bid', '#10b981'], ['ask', '#ef4444'], ['ltp', '#f3f4f6']].forEach(([k, col]) => {
+        x.beginPath();
+        x.strokeStyle = col;
+        x.lineWidth = k === 'ltp' ? 1.5 : 1;
+        sampled.forEach((r, i) => {
+          const val = parseFloat(r[k]);
+          if (!isNaN(val) && val > 0) {
+            i === 0 ? x.moveTo(X(i), Y(val)) : x.lineTo(X(i), Y(val));
+          }
+        });
+        x.stroke();
+      });
+    }
+
+    async function loadDate(date) {
+      const path = `tradex_ticks/${date}/ticks_CRUDEOIL26DECFUT.csv`;
+      $('downloadBtn').href = path;
+      $('downloadBtn').setAttribute('download', `ticks_${date}.csv`);
+      $('ticksTable').innerHTML = '<tr><td colspan="12" class="p-4 text-center text-gray-500">Fetching CSV data...</td></tr>';
+
+      try {
+        const resp = await fetch(path);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const text = await resp.text();
+        const rows = parseCSV(text);
+        if (!rows.length) {
+          $('ticksTable').innerHTML = '<tr><td colspan="12" class="p-4 text-center text-gray-500">No rows found in file.</td></tr>';
+          return;
+        }
+
+        const last = rows[rows.length - 1];
+        $('ltp').textContent = fmt(last.ltp);
+        $('bid').textContent = fmt(last.bid);
+        $('ask').textContent = fmt(last.ask);
+        $('spread').textContent = fmt(last.spread);
+
+        ['open', 'high', 'low', 'close', 'volume', 'bid_qty', 'ask_qty'].forEach(k => {
+          if ($( `f-${k}`)) $(`f-${k}`).textContent = last[k] || '-';
+        });
+
+        const chg = last.chg;
+        const cEl = $('f-chg');
+        cEl.textContent = chg ? (chg > 0 ? '+' : '') + fmt(chg) + (last.chg_pct ? ` (${last.chg_pct}%)` : '') : '-';
+        cEl.className = chg > 0 ? 'text-emerald-400' : chg < 0 ? 'text-red-400' : 'text-gray-200';
+
+        $('f-ltt').textContent = (last.ltt || '-') + (last.ltt_lag_s ? ` (${last.ltt_lag_s}s)` : '');
+
+        $('statCount').textContent = rows.length.toLocaleString();
+        const rtts = rows.map(r => parseInt(r.rtt_ms)).filter(v => !isNaN(v) && v > 0);
+        const avgRtt = rtts.length ? Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length) : '-';
+        $('statRtt').textContent = avgRtt !== '-' ? `${avgRtt} ms` : '-';
+
+        const changes = rows.filter(r => r.changed === '1').length;
+        $('statChanges').textContent = `${changes} ticks (${((changes / rows.length) * 100).toFixed(1)}%)`;
+
+        drawChart(rows);
+
+        // Populate table with last 100 ticks reversed
+        const tableBody = $('ticksTable');
+        tableBody.innerHTML = '';
+        const recentRows = rows.slice(-150).reverse();
+        recentRows.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-cardbg/80 border-b border-bordercolor/50';
+          const timeText = r.iso_ist ? r.iso_ist.slice(11, 23) : '-';
+          tr.append(
+            td(timeText, 'text-gray-400'),
+            td(r.seq || '-', 'text-gray-500'),
+            td(fmt(r.ltp), 'text-white font-bold'),
+            td(fmt(r.bid), 'text-emerald-400'),
+            td(fmt(r.ask), 'text-red-400'),
+            td(fmt(r.spread), 'text-amber-400'),
+            td(r.volume || '-'),
+            td(r.bid_qty || '-', 'text-emerald-400'),
+            td(r.ask_qty || '-', 'text-red-400'),
+            td(r.ltt || '-', 'text-gray-400'),
+            td((r.rtt_ms || '-') + 'ms', 'text-gray-400'),
+            td(r.changed === '1' ? '●' : '', 'text-emerald-400')
+          );
+          tableBody.appendChild(tr);
+        });
+        $('tableCount').textContent = `Showing latest 150 of ${rows.length.toLocaleString()} ticks`;
+      } catch (err) {
+        $('ticksTable').innerHTML = `<tr><td colspan="12" class="p-4 text-center text-red-400">Failed to load recording (${err.message}).</td></tr>`;
+      }
+    }
+
+    window.addEventListener('load', () => loadDate('2026-11-27'));
+  </script>
+</body>
+</html>
