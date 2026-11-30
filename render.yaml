@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: tradex-tick-lab
+    env: python
+    buildCommand: pip install requests websockets
+    startCommand: python tick_lab.py
+    envVars:
+      - key: TICK_LAB_PORT
+        value: 10000
+      - key: TICK_LAB_AUTOSTART
+        value: 1
