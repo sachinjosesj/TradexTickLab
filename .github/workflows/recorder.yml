@@ -2,13 +2,18 @@ name: Tradex Market Tick Recorder
 
 on:
   schedule:
-    # 03:30 UTC = 09:00 AM IST (Monday to Friday)
+    # Session 1: 03:30 UTC = 09:00 AM IST
     - cron: '30 3 * * 1-5'
+    # Session 2: 08:30 UTC = 02:00 PM IST
+    - cron: '30 8 * * 1-5'
+    # Session 3: 13:30 UTC = 07:00 PM IST
+    - cron: '30 13 * * 1-5'
   workflow_dispatch:
 
 jobs:
   record:
     runs-on: ubuntu-latest
+    timeout-minutes: 320
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,9 +38,11 @@ jobs:
           python -u tick_recorder.py --interval 1.0
 
       - name: Commit & Push Recorded Ticks
+        if: always()
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add tradex_ticks/ || true
-          git commit -m "auto: save recorded ticks [$(date +'%Y-%m-%d')]" || exit 0
-          git push
+          git commit -m "auto: save recorded ticks [$(date +'%Y-%m-%d %H:%M IST')]" || exit 0
+          git pull --rebase origin main || true
+          git push origin main
