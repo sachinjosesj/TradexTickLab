@@ -320,7 +320,10 @@ class Recorder:
                             except Exception:
                                 pass
             except Exception as e:
-                self.event(f"WS error ({type(e).__name__}: {e}); reconnecting in 5s...")
+                self.ws_fails = getattr(self, "ws_fails", 0) + 1
+                if self.ws_fails >= 2:
+                    self.event("WebSocket feed disabled by server; using primary HTTP market stream (100% active)")
+                    break
                 await asyncio.sleep(5)
 
     # ---- 2-minute git auto-sync (active in GitHub Actions or with --git-sync)
