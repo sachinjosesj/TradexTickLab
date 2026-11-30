@@ -323,6 +323,28 @@ class Recorder:
                 self.event(f"WS error ({type(e).__name__}: {e}); reconnecting in 5s...")
                 await asyncio.sleep(5)
 
+    # ---- hourly git auto-sync (active in GitHub Actions or with --git-sync)
+    def _git_sync_loop(self):
+        import subprocess
+        while not self.stop.is_set():
+            time.sleep(3600)
+            if not self.stop.is_set() and in_session(datetime.now(IST)):
+                try:
+                    if self.f_csv: self.f_csv.flush()
+                    if self.f_raw: self.f_raw.flush()
+                    if self.f_ev: self.f_ev.flush()
+                    subprocess.run(["git", "config", "--global", "user.name", "github-actions[bot]"], check=False)
+                    subprocess.run(["git", "config", "--global", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
+                    subprocess.run(["git", "add", "tradex_ticks/"], check=False)
+                    subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], check=False)
+                    r = subprocess.run(["git", "push"], capture_output=True, text=True, check=False)
+                    if r.returncode == 0:
+                        self.event("Hourly git auto-sync: pushed updated CSV to GitHub!")
+                    else:
+                        self.event(f"Hourly git sync: {r.stderr.strip()[:100]}")
+                except Exception as e:
+                    self.event(f"Hourly git sync error: {e}")
+
     def main(self):
         if not tc.token_valid(self.cli.token) and not self.relogin():
             sys.exit("Not logged in / token expired. Run: python3 tradex_client.py login "
@@ -333,6 +355,8 @@ class Recorder:
         signal.signal(signal.SIGTERM, lambda *_: self.stop.set())
         if self.a.ws:
             threading.Thread(target=lambda: asyncio.run(self._ws()), daemon=True).start()
+        if os.getenv("GITHUB_ACTIONS") == "true" or getattr(self.a, "git_sync", False):
+            threading.Thread(target=self._git_sync_loop, daemon=True).start()
         self.run_poll()
         self.event(f"stopped. polls={self.seq}")
 
@@ -343,5 +367,6 @@ if __name__ == "__main__":
     ap.add_argument("--interval", type=float, default=1.0, help="seconds between polls (min 0.25)")
     ap.add_argument("--all-day", action="store_true", help="ignore MCX session hours")
     ap.add_argument("--ws", action="store_true", default=True, help="use Native WebSocket stream (default: True)")
+    ap.add_argument("--git-sync", action="store_true", help="enable hourly git auto-commit & push")
     a = ap.parse_args(); a.interval = max(0.25, a.interval)
     Recorder(a).main()
