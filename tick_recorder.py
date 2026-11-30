@@ -7,15 +7,14 @@ Per day it writes to ~/tradex_ticks/YYYY-MM-DD/ :
                       (so no field is lost, including depth/OI/OHLC/exchange time if the API sends them)
   ticks_<sym>.csv     parsed columns for quick pandas/Excel back-testing
   events_<sym>.log    errors, gaps, token expiry, reconnects
-  ws_raw_<sym>.jsonl  (--ws) raw WebSocket frames, experimental
 Nothing is filtered or deduplicated: `changed` marks polls where the quote moved.
 Timestamps are epoch seconds (UTC) plus ISO IST text; `rtt_ms` helps you judge feed lag.
 
 Usage:  python3 tradex_client.py login      # once, if the token is missing/expired
         python3 tick_recorder.py            # records until Ctrl+C (or market close)
-        python3 tick_recorder.py --interval 0.5 --ws --all-day
+        python3 tick_recorder.py --interval 1.0
 """
-import argparse, asyncio, collections, csv, json, os, signal, sys, threading, time
+import argparse, collections, csv, json, os, signal, sys, threading, time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -255,77 +254,6 @@ class Recorder:
                 nxt = time.time(); delay = 0
             self.stop.wait(delay)
 
-    def process_ws_tick(self, d):
-        if not isinstance(d, dict): return
-        data = d.get("data") if isinstance(d.get("data"), dict) else d
-        ltp, rb, ra = tc.num(data.get("last_trade_price")), tc.num(data.get("bid_price")), tc.num(data.get("ask_price"))
-        if not ltp: return
-        now = datetime.now(IST)
-        t0 = time.time()
-        self.seq += 1
-        self.latest_raw = data
-        bid, ask = scaled(rb, ltp), scaled(ra, ltp)
-        quote = (ltp, bid, ask, data.get("trade_volume"))
-        changed = int(quote != self.last); self.last = quote
-        row = {"ts": round(t0, 3), "iso_ist": now.isoformat(timespec="milliseconds"), "seq": self.seq,
-               "changed": changed, "rtt_ms": 0, "ltp": ltp, "bid": bid, "ask": ask,
-               "spread": round(ask - bid, 2) if (bid and ask) else 0, "mid": round((ask + bid) / 2, 2) if (bid and ask) else ltp}
-        vals = {k: pick(data, names) for k, names in ALIASES.items()}
-        for k in PRICE_FIELDS: row[k] = scaled(vals[k], ltp)
-        for k in ("volume", "oi", "bid_qty", "ask_qty"): row[k] = vals[k]
-        row["ltt"], row["ltt_lag_s"] = parse_ltt(vals["ltt"], now)
-        if row["close"] != "":
-            row["chg"] = round(ltp - row["close"], 2)
-            row["chg_pct"] = round(100 * (ltp - row["close"]) / row["close"], 2)
-        if vals["api_chg"] != "": row["chg"] = vals["api_chg"]
-        if vals["api_chg_pct"] != "": row["chg_pct"] = vals["api_chg_pct"]
-        extra = {k: v for k, v in data.items() if k not in USED_KEYS}
-        row["extra"] = json.dumps(extra, separators=(",", ":")) if extra else ""
-        self.csvw.writerow([row.get(c, "") for c in CSV_COLS])
-        self.latest_row = row; self.recent.append(row); self.flags.append(changed)
-
-    # ---- Native WebSocket stream capture
-    async def _ws(self):
-        import websockets
-        ws_url = tc.BASE_URL.replace("https", "wss") + "/api/v1/notifications"
-        while not self.stop.is_set():
-            if not self.a.all_day and not in_session(datetime.now(IST)):
-                await asyncio.sleep(15)
-                continue
-            if not tc.token_valid(self.cli.token):
-                await asyncio.sleep(2)
-                continue
-            try:
-                hdr = {
-                    "Authorization": f"Bearer {self.cli.token}",
-                    "x-authorization-token": self.cli.token,
-                    "User-Agent": "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
-                    "Origin": "https://app.panalo.online"
-                }
-                import inspect
-                key = "additional_headers" if "additional_headers" in inspect.signature(websockets.connect).parameters else "extra_headers"
-                async with websockets.connect(ws_url, **{key: hdr}, ping_interval=20) as ws:
-                    self.event("Native WebSocket stream CONNECTED to " + ws_url)
-                    sub_payload = {"action": "subscribe", "exchange": "MCX", "instruments": [self.sym], "token": tc.CRUDE_TOKEN}
-                    await ws.send(json.dumps(sub_payload))
-                    with open(self.dir / f"ws_raw_{self.sym}.jsonl", "a", buffering=1) as f:
-                        async for m in ws:
-                            if self.stop.is_set(): return
-                            if isinstance(m, bytes): m = m.hex()
-                            f.write(json.dumps({"ts": round(time.time(), 3), "frame": m}) + "\n")
-                            try:
-                                payload = json.loads(m)
-                                if isinstance(payload, dict):
-                                    self.process_ws_tick(payload)
-                            except Exception:
-                                pass
-            except Exception as e:
-                self.ws_fails = getattr(self, "ws_fails", 0) + 1
-                if self.ws_fails >= 2:
-                    self.event("WebSocket feed disabled by server; using primary HTTP market stream (100% active)")
-                    break
-                await asyncio.sleep(5)
-
     # ---- 2-minute git auto-sync (active in GitHub Actions or with --git-sync)
     def _git_sync_loop(self):
         import subprocess
@@ -353,11 +281,9 @@ class Recorder:
             sys.exit("Not logged in / token expired. Run: python3 tradex_client.py login "
                      "(or set TRADEX_LOGIN_ID and TRADEX_PASSWORD for automatic re-login)")
         self._open(f"{datetime.now(IST):%Y-%m-%d}")
-        self.event(f"Recording {self.sym} (token {tc.CRUDE_TOKEN}) every {self.a.interval}s [WS={self.a.ws}] -> {self.dir}")
+        self.event(f"Recording {self.sym} (token {tc.CRUDE_TOKEN}) every {self.a.interval}s -> {self.dir}")
         signal.signal(signal.SIGINT, lambda *_: self.stop.set())
         signal.signal(signal.SIGTERM, lambda *_: self.stop.set())
-        if self.a.ws:
-            threading.Thread(target=lambda: asyncio.run(self._ws()), daemon=True).start()
         if os.getenv("GITHUB_ACTIONS") == "true" or getattr(self.a, "git_sync", False):
             threading.Thread(target=self._git_sync_loop, daemon=True).start()
         self.run_poll()
@@ -369,7 +295,9 @@ if __name__ == "__main__":
     ap.add_argument("--symbol", default=tc.DEFAULT_SYMBOL)
     ap.add_argument("--interval", type=float, default=1.0, help="seconds between polls (min 0.25)")
     ap.add_argument("--all-day", action="store_true", help="ignore MCX session hours")
-    ap.add_argument("--ws", action="store_true", default=True, help="use Native WebSocket stream (default: True)")
+    ap.add_argument("--git-sync", action="store_true", help="enable 2-minute git auto-commit & push")
+    a = ap.parse_args(); a.interval = max(0.25, a.interval)
+    Recorder(a).main()
     ap.add_argument("--git-sync", action="store_true", help="enable hourly git auto-commit & push")
     a = ap.parse_args(); a.interval = max(0.25, a.interval)
     Recorder(a).main()

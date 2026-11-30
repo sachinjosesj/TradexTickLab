@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests websockets
+          pip install requests
 
       - name: Run Tick Recorder
         env:
@@ -30,7 +30,7 @@ jobs:
           TRADEX_PASSWORD: ${{ secrets.TRADEX_PASSWORD }}
           CRUDE_TOKEN: ${{ secrets.CRUDE_TOKEN || '576264' }}
         run: |
-          python -u tick_recorder.py --interval 1.0 --no-ws
+          python -u tick_recorder.py --interval 1.0
 
       - name: Commit & Push Recorded Ticks
         run: |
