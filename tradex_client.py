@@ -14,7 +14,7 @@ import argparse, base64, getpass, json, logging, os, sys, time
 from pathlib import Path
 import requests
 
-BASE_URL = os.getenv("TRADEX_BASE_URL", "https://web.tradex55.live")
+BASE_URL = os.getenv("TRADEX_BASE_URL", "https://web.panalo.online")
 SESSION_FILE = Path(os.getenv("TRADEX_TOKEN_FILE", Path.home() / ".tradex_session.json"))
 LOG_FILE = Path.home() / ".tradex_client.log"
 TIMEOUT = 5
