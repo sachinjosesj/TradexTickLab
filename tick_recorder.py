@@ -289,6 +289,9 @@ class Recorder:
         import websockets
         ws_url = tc.BASE_URL.replace("https", "wss") + "/api/v1/notifications"
         while not self.stop.is_set():
+            if not self.a.all_day and not in_session(datetime.now(IST)):
+                await asyncio.sleep(15)
+                continue
             if not tc.token_valid(self.cli.token):
                 await asyncio.sleep(2)
                 continue
