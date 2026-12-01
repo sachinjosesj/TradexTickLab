@@ -44,5 +44,5 @@ jobs:
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add tradex_ticks/ || true
           git commit -m "auto: save recorded ticks [$(date +'%Y-%m-%d %H:%M IST')]" || exit 0
-          git pull --rebase origin main || true
+          git pull -s recursive -X ours origin main --no-edit || true
           git push origin main
