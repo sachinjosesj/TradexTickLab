@@ -113,12 +113,14 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def _host_ok(self):
+        if os.getenv("RENDER") or os.getenv("PORT"): return True
         h = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-        return h in ("localhost", "127.0.0.1", "::1")
+        return h in ("localhost", "127.0.0.1", "::1") or h.endswith(".onrender.com")
 
     def _origin_ok(self):
+        if os.getenv("RENDER") or os.getenv("PORT"): return True
         o = self.headers.get("Origin")
-        return not o or (urllib.parse.urlparse(o).hostname or "") in ("localhost", "127.0.0.1", "::1")
+        return not o or (urllib.parse.urlparse(o).hostname or "") in ("localhost", "127.0.0.1", "::1") or (urllib.parse.urlparse(o).hostname or "").endswith(".onrender.com")
 
     def do_GET(self):
         if not self._host_ok(): return self._send(403, {"error": "bad host"})
