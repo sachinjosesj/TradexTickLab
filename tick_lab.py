@@ -15,7 +15,9 @@ import requests
 import tradex_client as tc
 import tick_recorder as tr
 
-HOST, PORT, MAX_BODY = "127.0.0.1", int(os.getenv("TICK_LAB_PORT", "8081")), 8192
+HOST = "0.0.0.0" if (os.getenv("RENDER") or os.getenv("PORT")) else "127.0.0.1"
+PORT = int(os.getenv("PORT") or os.getenv("TICK_LAB_PORT") or "8081")
+MAX_BODY = 8192
 lock = threading.Lock()
 rec, thread = None, None
 cfg = {"symbol": tc.DEFAULT_SYMBOL, "interval": 1.0, "all_day": False}
