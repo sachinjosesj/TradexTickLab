@@ -254,7 +254,7 @@ class Recorder:
                 nxt = time.time(); delay = 0
             self.stop.wait(delay)
 
-    # ---- 2-minute git auto-sync (active in GitHub Actions or with --git-sync)
+    # ---- 2-minute git auto-sync (active in GitHub Actions or with --git-sync or on Render)
     def _git_sync_loop(self):
         import subprocess
         while not self.stop.is_set():
@@ -264,6 +264,12 @@ class Recorder:
                     if self.f_csv: self.f_csv.flush()
                     if self.f_raw: self.f_raw.flush()
                     if self.f_ev: self.f_ev.flush()
+
+                    pat = os.getenv("GITHUB_PAT") or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
+                    if pat:
+                        repo_url = f"https://x-access-token:{pat}@github.com/sachinjosesj/TradexTickLab.git"
+                        subprocess.run(["git", "remote", "set-url", "origin", repo_url], check=False)
+
                     # Clean any stuck rebase state
                     subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
                     subprocess.run(["git", "config", "--global", "user.name", "github-actions[bot]"], check=False)
@@ -293,7 +299,7 @@ class Recorder:
         self.event(f"Recording {self.sym} (token {tc.CRUDE_TOKEN}) every {self.a.interval}s -> {self.dir}")
         signal.signal(signal.SIGINT, lambda *_: self.stop.set())
         signal.signal(signal.SIGTERM, lambda *_: self.stop.set())
-        if os.getenv("GITHUB_ACTIONS") == "true" or getattr(self.a, "git_sync", False):
+        if os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("RENDER") or os.getenv("PORT") or getattr(self.a, "git_sync", False):
             threading.Thread(target=self._git_sync_loop, daemon=True).start()
         self.run_poll()
         self.event(f"stopped. polls={self.seq}")
