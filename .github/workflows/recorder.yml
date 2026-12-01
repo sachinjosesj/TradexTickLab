@@ -1,13 +1,6 @@
 name: Tradex Market Tick Recorder
 
 on:
-  schedule:
-    # Session 1: 03:30 UTC = 09:00 AM IST
-    - cron: '30 3 * * 1-5'
-    # Session 2: 08:30 UTC = 02:00 PM IST
-    - cron: '30 8 * * 1-5'
-    # Session 3: 13:30 UTC = 07:00 PM IST
-    - cron: '30 13 * * 1-5'
   workflow_dispatch:
 
 jobs:
