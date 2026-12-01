@@ -1,11 +1,14 @@
 services:
   - type: web
-    name: tradex-tick-lab
+    name: tradex-tick-recorder
     env: python
-    buildCommand: pip install requests websockets
+    buildCommand: pip install -r requirements.txt
     startCommand: python tick_lab.py
+    plan: free
     envVars:
-      - key: TICK_LAB_PORT
-        value: 10000
       - key: TICK_LAB_AUTOSTART
-        value: 1
+        value: "1"
+      - key: TRADEX_LOGIN_ID
+        sync: false
+      - key: TRADEX_PASSWORD
+        sync: false
