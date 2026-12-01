@@ -1,0 +1,18 @@
+[Unit]
+Description=Tradex MCX Crude Market Tick Recorder 24/7 Service
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/TradexTickLab
+Environment="PYTHONUNBUFFERED=1"
+Environment="TRADEX_LOGIN_ID=S88857"
+Environment="TRADEX_PASSWORD=Selfie@686104"
+ExecStart=/home/ubuntu/TradexTickLab/venv/bin/python -u tick_recorder.py --interval 1.0 --git-sync
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
