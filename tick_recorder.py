@@ -259,7 +259,7 @@ class Recorder:
         import subprocess
         while not self.stop.is_set():
             time.sleep(120)
-            if not self.stop.is_set() and in_session(datetime.now(IST)):
+            if not self.stop.is_set() and (getattr(self.a, "all_day", False) or in_session(datetime.now(IST))):
                 try:
                     if self.f_csv: self.f_csv.flush()
                     if self.f_raw: self.f_raw.flush()
