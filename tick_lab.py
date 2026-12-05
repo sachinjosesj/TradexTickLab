@@ -321,8 +321,9 @@ def main():
     httpd = Server((HOST, PORT), H)
     if os.getenv("TICK_LAB_AUTOSTART") == "1":
         try:
-            start(float(os.getenv("TICK_LAB_INTERVAL", "1.0")), os.getenv("TICK_LAB_ALL_DAY") == "1", cfg["symbol"])
-            print("Autostarted recording.")
+            all_day_setting = os.getenv("TICK_LAB_ALL_DAY", "1") == "1"
+            start(float(os.getenv("TICK_LAB_INTERVAL", "1.0")), all_day_setting, cfg["symbol"])
+            print("Autostarted recording (all_day=True).")
         except ValueError as e:
             print(f"Autostart failed: {e}")
     print(f"Tick Recorder dashboard: http://{HOST}:{PORT}   (recordings: {tr.OUT_ROOT})")

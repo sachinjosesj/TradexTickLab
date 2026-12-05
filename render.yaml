@@ -8,6 +8,8 @@ services:
     envVars:
       - key: TICK_LAB_AUTOSTART
         value: "1"
+      - key: TICK_LAB_ALL_DAY
+        value: "1"
       - key: TRADEX_LOGIN_ID
         sync: false
       - key: TRADEX_PASSWORD
