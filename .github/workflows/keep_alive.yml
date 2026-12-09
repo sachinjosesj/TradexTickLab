@@ -1,0 +1,14 @@
+name: Render Keep-Alive Ping
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render Cloud Service
+        run: |
+          curl -s https://tradex-tick-recorder.onrender.com/api/state || true
