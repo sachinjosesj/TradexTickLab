@@ -272,7 +272,9 @@ class Recorder:
                     pat = os.getenv("GITHUB_PAT") or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
                     if pat:
                         repo_url = f"https://x-access-token:{pat}@github.com/sachinjosesj/TradexTickLab.git"
-                        subprocess.run(["git", "remote", "set-url", "origin", repo_url], check=False)
+                        subprocess.run(["git", "init"], capture_output=True, check=False)
+                        subprocess.run(["git", "remote", "remove", "origin"], capture_output=True, check=False)
+                        subprocess.run(["git", "remote", "add", "origin", repo_url], capture_output=True, check=False)
 
                     # Clean any stuck rebase state
                     subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
