@@ -224,6 +224,10 @@ class Recorder:
 
     # ---- polling loop with drift-free timing
     def run_poll(self):
+        if not getattr(self, "_sync_thread_started", False):
+            self._sync_thread_started = True
+            if os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("RENDER") or os.getenv("PORT") or getattr(self.a, "git_sync", False):
+                threading.Thread(target=self._git_sync_loop, daemon=True, name="git_sync").start()
         nxt = time.time()
         was_waiting = False
         while not self.stop.is_set():
