@@ -275,6 +275,9 @@ class Recorder:
                         subprocess.run(["git", "init"], capture_output=True, check=False)
                         subprocess.run(["git", "remote", "remove", "origin"], capture_output=True, check=False)
                         subprocess.run(["git", "remote", "add", "origin", repo_url], capture_output=True, check=False)
+                    else:
+                        self.event("git auto-sync WARNING: GITHUB_PAT env var missing in Render Environment tab!")
+                        continue
 
                     # Clean any stuck rebase state
                     subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
