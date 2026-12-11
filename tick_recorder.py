@@ -273,6 +273,7 @@ class Recorder:
                     if pat:
                         repo_url = f"https://x-access-token:{pat}@github.com/sachinjosesj/TradexTickLab.git"
                         subprocess.run(["git", "init"], capture_output=True, check=False)
+                        subprocess.run(["git", "checkout", "-B", "main"], capture_output=True, check=False)
                         subprocess.run(["git", "remote", "remove", "origin"], capture_output=True, check=False)
                         subprocess.run(["git", "remote", "add", "origin", repo_url], capture_output=True, check=False)
                     else:
@@ -292,7 +293,7 @@ class Recorder:
                         subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
                         subprocess.run(["git", "pull", "-s", "recursive", "-X", "ours", "origin", "main", "--no-edit"], capture_output=True, check=False)
 
-                    r = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, check=False)
+                    r = subprocess.run(["git", "push", "origin", "HEAD:main"], capture_output=True, text=True, check=False)
                     if r.returncode == 0:
                         self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
                     else:
