@@ -258,9 +258,9 @@ class Recorder:
                 nxt = time.time(); delay = 0
             self.stop.wait(delay)
 
-    # ---- 2-minute git auto-sync (active in GitHub Actions or with --git-sync or on Render)
+    # ---- 2-minute GitHub REST API auto-sync (active in GitHub Actions, Render, or with --git-sync)
     def _git_sync_loop(self):
-        import subprocess
+        import base64, requests
         while not self.stop.is_set():
             time.sleep(120)
             if not self.stop.is_set() and (getattr(self.a, "all_day", False) or in_session(datetime.now(IST))):
@@ -274,24 +274,37 @@ class Recorder:
                         self.event("git auto-sync WARNING: GITHUB_PAT env var missing in Render Environment tab!")
                         continue
 
-                    repo_url = f"https://x-access-token:{pat}@github.com/sachinjosesj/TradexTickLab.git"
-                    subprocess.run(["git", "config", "--global", "user.name", "github-actions[bot]"], check=False)
-                    subprocess.run(["git", "config", "--global", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
+                    now_str = f"{datetime.now(IST):%Y-%m-%d}"
+                    csv_rel = f"tradex_ticks/{now_str}/ticks_{self.sym}.csv"
+                    csv_abs = os.path.join(self.dir, f"ticks_{self.sym}.csv")
 
-                    # Fetch remote main & checkout local main at FETCH_HEAD for guaranteed clean fast-forward push
-                    subprocess.run(["git", "fetch", repo_url, "main"], capture_output=True, check=False)
-                    subprocess.run(["git", "checkout", "-B", "main", "FETCH_HEAD"], capture_output=True, check=False)
-                    subprocess.run(["git", "add", "tradex_ticks/"], check=False)
+                    if os.path.exists(csv_abs):
+                        with open(csv_abs, "rb") as cf:
+                            content_bytes = cf.read()
 
-                    c = subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], capture_output=True, text=True, check=False)
-                    if c.returncode == 0:
-                        r = subprocess.run(["git", "push", repo_url, "main"], capture_output=True, text=True, check=False)
-                        if r.returncode == 0:
-                            self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
+                        api_url = f"https://api.github.com/repos/sachinjosesj/TradexTickLab/contents/{csv_rel}"
+                        gh_headers = {"Authorization": f"token {pat}", "Accept": "application/vnd.github.v3+json"}
+
+                        sha = None
+                        get_r = requests.get(api_url, headers=gh_headers, timeout=10)
+                        if get_r.status_code == 200:
+                            sha = get_r.json().get("sha")
+
+                        payload = {
+                            "message": f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]",
+                            "content": base64.b64encode(content_bytes).decode("utf-8")
+                        }
+                        if sha:
+                            payload["sha"] = sha
+
+                        put_r = requests.put(api_url, json=payload, headers=gh_headers, timeout=15)
+                        if put_r.status_code in (200, 201):
+                            self.event(f"2-minute API auto-sync: uploaded {len(content_bytes)} bytes to GitHub ({csv_rel})!")
                         else:
-                            self.event(f"2-minute git push notice: {r.stderr.strip()[:120]}")
+                            self.event(f"2-minute API sync notice ({put_r.status_code}): {put_r.text[:100]}")
+
                 except Exception as e:
-                    self.event(f"2-minute git sync error: {e}")
+                    self.event(f"2-minute API sync error: {e}")
 
     def main(self):
         if not tc.token_valid(self.cli.token) and not self.relogin():
