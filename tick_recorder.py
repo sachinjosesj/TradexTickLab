@@ -277,14 +277,19 @@ class Recorder:
                     repo_url = f"https://x-access-token:{pat}@github.com/sachinjosesj/TradexTickLab.git"
                     subprocess.run(["git", "config", "--global", "user.name", "github-actions[bot]"], check=False)
                     subprocess.run(["git", "config", "--global", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
-                    subprocess.run(["git", "add", "tradex_ticks/"], check=False)
-                    subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], check=False)
 
-                    r = subprocess.run(["git", "push", "--force", repo_url, "HEAD:refs/heads/main"], capture_output=True, text=True, check=False)
-                    if r.returncode == 0:
-                        self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
-                    else:
-                        self.event(f"2-minute git push info: {r.stderr.strip()[:120]}")
+                    # Reset git commit pointer to FETCH_HEAD for guaranteed clean fast-forward push
+                    subprocess.run(["git", "fetch", repo_url, "main"], capture_output=True, check=False)
+                    subprocess.run(["git", "reset", "FETCH_HEAD"], capture_output=True, check=False)
+                    subprocess.run(["git", "add", "tradex_ticks/"], check=False)
+
+                    c = subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], capture_output=True, text=True, check=False)
+                    if c.returncode == 0:
+                        r = subprocess.run(["git", "push", repo_url, "HEAD:refs/heads/main"], capture_output=True, text=True, check=False)
+                        if r.returncode == 0:
+                            self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
+                        else:
+                            self.event(f"2-minute git push notice: {r.stderr.strip()[:120]}")
                 except Exception as e:
                     self.event(f"2-minute git sync error: {e}")
 
