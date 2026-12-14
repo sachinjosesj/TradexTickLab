@@ -293,7 +293,7 @@ class Recorder:
                         subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
                         subprocess.run(["git", "pull", "-s", "recursive", "-X", "ours", "origin", "main", "--no-edit"], capture_output=True, check=False)
 
-                    r = subprocess.run(["git", "push", "origin", "HEAD:main"], capture_output=True, text=True, check=False)
+                    r = subprocess.run(["git", "push", "origin", "HEAD:main", "--force"], capture_output=True, text=True, check=False)
                     if r.returncode == 0:
                         self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
                     else:
