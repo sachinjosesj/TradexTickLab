@@ -15,6 +15,7 @@ import requests
 import tradex_client as tc
 import tick_recorder as tr
 
+# Render build trigger v2
 HOST = "0.0.0.0" if (os.getenv("RENDER") or os.getenv("PORT")) else "127.0.0.1"
 PORT = int(os.getenv("PORT") or os.getenv("TICK_LAB_PORT") or "8081")
 MAX_BODY = 8192
