@@ -330,13 +330,24 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
 
+def _keep_alive_loop():
+    url = (os.getenv("RENDER_EXTERNAL_URL") or "https://tradex-tick-recorder.onrender.com") + "/api/state"
+    while True:
+        time.sleep(300)
+        try:
+            requests.get(url, timeout=10)
+        except Exception:
+            pass
+
 def main():
     httpd = Server((HOST, PORT), H)
+    if os.getenv("RENDER") or os.getenv("PORT") or os.getenv("RENDER_EXTERNAL_URL"):
+        threading.Thread(target=_keep_alive_loop, daemon=True, name="render_keep_alive").start()
     if os.getenv("TICK_LAB_AUTOSTART") == "1":
         try:
-            all_day_setting = os.getenv("TICK_LAB_ALL_DAY", "1") == "1"
+            all_day_setting = os.getenv("TICK_LAB_ALL_DAY", "0") == "1"
             start(float(os.getenv("TICK_LAB_INTERVAL", "1.0")), all_day_setting, cfg["symbol"])
-            print("Autostarted recording (all_day=True).")
+            print(f"Autostarted recording (all_day={all_day_setting}).")
         except ValueError as e:
             print(f"Autostart failed: {e}")
     print(f"Tick Recorder dashboard: http://{HOST}:{PORT}   (recordings: {tr.OUT_ROOT})")

@@ -274,27 +274,38 @@ class Recorder:
         import base64, requests
         while not self.stop.is_set():
             time.sleep(120)
-            if not self.stop.is_set() and (getattr(self.a, "all_day", False) or in_session(datetime.now(IST))):
+            if self.stop.is_set():
+                break
+            now = datetime.now(IST)
+            if getattr(self.a, "all_day", False) or in_session(now):
                 try:
                     if self.f_csv: self.f_csv.flush()
                     if self.f_raw: self.f_raw.flush()
                     if self.f_ev: self.f_ev.flush()
 
-                    pat = os.getenv("GITHUB_PAT") or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
+                    pat = (os.getenv("GITHUB_PAT") or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN") or "").strip()
                     if not pat:
                         self.event("git auto-sync WARNING: GITHUB_PAT env var missing in Render Environment tab!")
                         continue
 
-                    now_str = f"{datetime.now(IST):%Y-%m-%d}"
+                    repo = os.getenv("GITHUB_REPOSITORY") or "sachinjosesj/TradexTickLab"
+                    now_str = f"{now:%Y-%m-%d}"
                     csv_rel = f"tradex_ticks/{now_str}/ticks_{self.sym}.csv"
-                    csv_abs = os.path.join(self.dir, f"ticks_{self.sym}.csv")
+                    csv_abs = OUT_ROOT / now_str / f"ticks_{self.sym}.csv"
 
-                    if os.path.exists(csv_abs):
+                    if csv_abs.exists():
                         with open(csv_abs, "rb") as cf:
                             content_bytes = cf.read()
 
-                        api_url = f"https://api.github.com/repos/sachinjosesj/TradexTickLab/contents/{csv_rel}"
-                        gh_headers = {"Authorization": f"token {pat}", "Accept": "application/vnd.github.v3+json"}
+                        if not content_bytes:
+                            continue
+
+                        api_url = f"https://api.github.com/repos/{repo}/contents/{csv_rel}"
+                        gh_headers = {
+                            "Authorization": f"Bearer {pat}",
+                            "Accept": "application/vnd.github.v3+json",
+                            "User-Agent": "TradexRecorderSync/1.0"
+                        }
 
                         sha = None
                         get_r = requests.get(api_url, headers=gh_headers, timeout=10)
@@ -302,7 +313,7 @@ class Recorder:
                             sha = get_r.json().get("sha")
 
                         payload = {
-                            "message": f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]",
+                            "message": f"auto-sync: market ticks [{now:%Y-%m-%d %H:%M IST}]",
                             "content": base64.b64encode(content_bytes).decode("utf-8")
                         }
                         if sha:
@@ -311,6 +322,17 @@ class Recorder:
                         put_r = requests.put(api_url, json=payload, headers=gh_headers, timeout=15)
                         if put_r.status_code in (200, 201):
                             self.event(f"2-minute API auto-sync: uploaded {len(content_bytes)} bytes to GitHub ({csv_rel})!")
+                        elif put_r.status_code == 409:
+                            get_r2 = requests.get(api_url, headers=gh_headers, timeout=10)
+                            if get_r2.status_code == 200:
+                                payload["sha"] = get_r2.json().get("sha")
+                                put_r2 = requests.put(api_url, json=payload, headers=gh_headers, timeout=15)
+                                if put_r2.status_code in (200, 201):
+                                    self.event(f"2-minute API auto-sync (retry OK): uploaded {len(content_bytes)} bytes ({csv_rel})!")
+                                else:
+                                    self.event(f"2-minute API sync retry notice ({put_r2.status_code}): {put_r2.text[:100]}")
+                        elif put_r.status_code == 422:
+                            self.event("2-minute API auto-sync: up to date (no new ticks)")
                         else:
                             self.event(f"2-minute API sync notice ({put_r.status_code}): {put_r.text[:100]}")
 
