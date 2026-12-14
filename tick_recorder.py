@@ -280,24 +280,21 @@ class Recorder:
                         self.event("git auto-sync WARNING: GITHUB_PAT env var missing in Render Environment tab!")
                         continue
 
-                    # Clean any stuck rebase state
-                    subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
                     subprocess.run(["git", "config", "--global", "user.name", "github-actions[bot]"], check=False)
                     subprocess.run(["git", "config", "--global", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
-                    subprocess.run(["git", "add", "tradex_ticks/"], check=False)
-                    subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], check=False)
 
+                    # Soft reset to origin/main so local commit is always a clean fast-forward
                     subprocess.run(["git", "fetch", "origin", "main"], capture_output=True, check=False)
-                    pr = subprocess.run(["git", "rebase", "-X", "ours", "origin/main"], capture_output=True, text=True, check=False)
-                    if pr.returncode != 0:
-                        subprocess.run(["git", "rebase", "--abort"], capture_output=True, check=False)
-                        subprocess.run(["git", "pull", "-s", "recursive", "-X", "ours", "origin", "main", "--no-edit"], capture_output=True, check=False)
+                    subprocess.run(["git", "reset", "--soft", "origin/main"], capture_output=True, check=False)
+                    subprocess.run(["git", "add", "tradex_ticks/"], capture_output=True, check=False)
+                    commit_res = subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], capture_output=True, text=True, check=False)
 
-                    r = subprocess.run(["git", "push", "origin", "HEAD:main", "--force"], capture_output=True, text=True, check=False)
-                    if r.returncode == 0:
-                        self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
-                    else:
-                        self.event(f"2-minute git sync notice: {r.stderr.strip()[:100]}")
+                    if commit_res.returncode == 0:
+                        r = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, check=False)
+                        if r.returncode == 0:
+                            self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
+                        else:
+                            self.event(f"2-minute git sync notice: {r.stderr.strip()[:100]}")
                 except Exception as e:
                     self.event(f"2-minute git sync error: {e}")
 
