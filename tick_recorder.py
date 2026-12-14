@@ -290,7 +290,7 @@ class Recorder:
                     commit_res = subprocess.run(["git", "commit", "-m", f"auto-sync: market ticks [{datetime.now(IST):%Y-%m-%d %H:%M IST}]"], capture_output=True, text=True, check=False)
 
                     if commit_res.returncode == 0:
-                        r = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, check=False)
+                        r = subprocess.run(["git", "push", "origin", "HEAD:main", "--force"], capture_output=True, text=True, check=False)
                         if r.returncode == 0:
                             self.event("2-minute git auto-sync: pushed updated CSV to GitHub!")
                         else:
