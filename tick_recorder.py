@@ -46,7 +46,7 @@ PRICE_FIELDS = ("open", "high", "low", "close")
 
 def parse_ltt(v, now):
     """Returns (HH:MM:SS text, lag in seconds vs local clock) from epoch s/ms or 'HH:MM:SS'/ISO text."""
-    if v in ("", None):
+    if v in ("", None, 0, "0"):
         return "", ""
     try:
         f = float(v)
@@ -57,6 +57,8 @@ def parse_ltt(v, now):
     except (TypeError, ValueError):
         pass
     txt = str(v).strip()
+    if txt in ("", "0"):
+        return "", ""
     for fmt in ("%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
         try:
             t = datetime.strptime(txt[:19] if "-" in txt else txt[:8], fmt)
@@ -73,9 +75,11 @@ def pick(d, keys):
             return d[k]
     return ""
 
-def scaled(v, ltp):
-    f = tc.num(v)
-    return round(f / 100 if f and ltp and f > ltp * 10 else f, 2) if f else ""
+def scaled(v, ltp, allow_zero_or_negative=True):
+    f = tc.num(v, allow_zero_or_negative=allow_zero_or_negative)
+    if f is None:
+        return ""
+    return round(f / 100 if ltp and abs(f) > ltp * 10 else f, 2)
 
 def in_session(now):
     t = (now.hour, now.minute)
@@ -205,16 +209,23 @@ class Recorder:
                "spread": round(ask - bid, 2), "mid": round((ask + bid) / 2, 2)}
         vals = {k: pick(d, names) for k, names in ALIASES.items()}
         for k in PRICE_FIELDS:
-            row[k] = scaled(vals[k], ltp)
+            row[k] = scaled(vals[k], ltp, True)
         for k in ("volume", "oi", "bid_qty", "ask_qty"):
-            row[k] = vals[k]
+            v_num = tc.num(vals[k], allow_zero_or_negative=True)
+            row[k] = int(v_num) if v_num is not None else (vals[k] if vals[k] != "" else "")
         row["ltt"], row["ltt_lag_s"] = parse_ltt(vals["ltt"], now)
         # change vs previous close (the app shows e.g. 71.00 / 0.92%); API values win if present
         if row["close"] != "":
-            row["chg"] = round(ltp - row["close"], 2)
-            row["chg_pct"] = round(100 * (ltp - row["close"]) / row["close"], 2)
-        if vals["api_chg"] != "": row["chg"] = vals["api_chg"]
-        if vals["api_chg_pct"] != "": row["chg_pct"] = vals["api_chg_pct"]
+            try:
+                c_val = float(row["close"])
+                row["chg"] = round(ltp - c_val, 2)
+                row["chg_pct"] = round(100 * (ltp - c_val) / c_val, 2)
+            except (ValueError, TypeError):
+                pass
+        v_chg = tc.num(vals["api_chg"], allow_zero_or_negative=True)
+        if v_chg is not None: row["chg"] = round(v_chg, 2)
+        v_chg_pct = tc.num(vals["api_chg_pct"], allow_zero_or_negative=True)
+        if v_chg_pct is not None: row["chg_pct"] = round(v_chg_pct, 2)
         extra = {k: v for k, v in d.items() if k not in USED_KEYS}     # anything else the API sends (depth etc.)
         row["extra"] = json.dumps(extra, separators=(",", ":")) if extra else ""
         self.csvw.writerow([row.get(c, "") for c in CSV_COLS])
@@ -314,8 +325,6 @@ class Recorder:
         self.event(f"Recording {self.sym} (token {tc.CRUDE_TOKEN}) every {self.a.interval}s -> {self.dir}")
         signal.signal(signal.SIGINT, lambda *_: self.stop.set())
         signal.signal(signal.SIGTERM, lambda *_: self.stop.set())
-        if os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("RENDER") or os.getenv("PORT") or getattr(self.a, "git_sync", False):
-            threading.Thread(target=self._git_sync_loop, daemon=True).start()
         self.run_poll()
         self.event(f"stopped. polls={self.seq}")
 

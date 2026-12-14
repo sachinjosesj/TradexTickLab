@@ -69,9 +69,12 @@ def load_session():
 def save_session(d):
     SESSION_FILE.write_text(json.dumps(d)); os.chmod(SESSION_FILE, 0o600)
 
-def num(v):
+def num(v, allow_zero_or_negative=False):
     try:
-        f = float(v); return f if f == f and f > 0 and f != float("inf") else None
+        f = float(v)
+        if f != f or f == float("inf") or f == float("-inf"):
+            return None
+        return f if (allow_zero_or_negative or f > 0) else None
     except (TypeError, ValueError):
         return None
 

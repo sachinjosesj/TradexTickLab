@@ -72,7 +72,7 @@ def do_login(login_id, password):
 def list_files():
     out = []
     if tr.OUT_ROOT.exists():
-        for d in sorted(tr.OUT_ROOT.iterdir(), reverse=True)[:7]:
+        for d in sorted(tr.OUT_ROOT.iterdir(), reverse=True):
             if d.is_dir() and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name):
                 for f in sorted(d.iterdir()):
                     if f.is_file():
@@ -128,15 +128,27 @@ class H(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         try:
             if path in ("/", "/index.html"):
+                idx = tr.OUT_ROOT.parent / "index.html"
+                if idx.is_file():
+                    return self._send(200, idx.read_bytes(), "text/html; charset=utf-8")
                 return self._send(200, PAGE.encode(), "text/html; charset=utf-8")
             if path == "/api/state":
                 return self._send(200, state())
-            m = re.fullmatch(r"/download/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9_.-]+)", path)
+            m = re.fullmatch(r"/(?:download|tradex_ticks)/(\d{4}-\d{2}-\d{2})/([A-Za-z0-9_.-]+)", path)
             if m:
                 f = tr.OUT_ROOT / m.group(1) / m.group(2)
                 if f.is_file() and f.parent.parent == tr.OUT_ROOT:
-                    return self._send(200, f.read_bytes(), "application/octet-stream",
-                                      {"Content-Disposition": f'attachment; filename="{m.group(1)}_{m.group(2)}"'})
+                    ctype = "text/plain; charset=utf-8" if f.name.endswith(".jsonl") or f.name.endswith(".log") else "text/csv; charset=utf-8" if f.name.endswith(".csv") else "application/octet-stream"
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(f.stat().st_size))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Disposition", f'inline; filename="{m.group(1)}_{m.group(2)}"')
+                    self.end_headers()
+                    with open(f, "rb") as fh:
+                        while chunk := fh.read(65536):
+                            self.wfile.write(chunk)
+                    return
         except Exception as e:
             return self._send(500, {"error": str(e)})
         self._send(404, {"error": "not found"})
