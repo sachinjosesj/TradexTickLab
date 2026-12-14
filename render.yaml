@@ -1,7 +1,7 @@
 services:
   - type: web
     name: tradex-tick-recorder
-    env: python
+    runtime: python
     buildCommand: pip install -r requirements.txt
     startCommand: python tick_lab.py
     plan: free
@@ -10,7 +10,3 @@ services:
         value: "1"
       - key: TICK_LAB_ALL_DAY
         value: "0"
-      - key: TRADEX_LOGIN_ID
-        sync: false
-      - key: TRADEX_PASSWORD
-        sync: false

@@ -313,7 +313,7 @@ class Recorder:
                             sha = get_r.json().get("sha")
 
                         payload = {
-                            "message": f"auto-sync: market ticks [{now:%Y-%m-%d %H:%M IST}]",
+                            "message": f"auto-sync: market ticks [{now:%Y-%m-%d %H:%M IST}] [skip render]",
                             "content": base64.b64encode(content_bytes).decode("utf-8")
                         }
                         if sha:
